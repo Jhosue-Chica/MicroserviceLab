@@ -1,0 +1,256 @@
+@page
+@model ProductosModel
+@{
+    ViewData["Title"] = "Gestión de Productos";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1><i class="bi bi-box"></i> Gestión de Productos</h1>
+    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#nuevoProductoModal">
+        <i class="bi bi-plus-circle"></i> Nuevo Producto
+    </button>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Catálogo de Productos</h5>
+            </div>
+            <div class="card-body">
+                <div id="productosContainer">
+                    <div class="text-center">
+                        <div class="spinner-border" role="status">
+                            <span class="visually-hidden">Cargando...</span>
+                        </div>
+                        <p class="mt-2">Cargando productos...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para nuevo producto -->
+<div class="modal fade" id="nuevoProductoModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Nuevo Producto</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="nuevoProductoForm">
+                    <div class="mb-3">
+                        <label for="nombre" class="form-label">Nombre del Producto</label>
+                        <input type="text" class="form-control" id="nombre" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="precio" class="form-label">Precio</label>
+                        <div class="input-group">
+                            <span class="input-group-text">$</span>
+                            <input type="number" class="form-control" id="precio" step="0.01" min="0" required>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary" onclick="crearProducto()">
+                    <i class="bi bi-save"></i> Guardar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para editar producto -->
+<div class="modal fade" id="editarProductoModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Editar Producto</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="editarProductoForm">
+                    <input type="hidden" id="editId">
+                    <div class="mb-3">
+                        <label for="editNombre" class="form-label">Nombre del Producto</label>
+                        <input type="text" class="form-control" id="editNombre" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="editPrecio" class="form-label">Precio</label>
+                        <div class="input-group">
+                            <span class="input-group-text">$</span>
+                            <input type="number" class="form-control" id="editPrecio" step="0.01" min="0" required>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary" onclick="actualizarProducto()">
+                    <i class="bi bi-save"></i> Actualizar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Cargar productos al cargar la página
+        $(document).ready(function() {
+            cargarProductos();
+        });
+
+        function cargarProductos() {
+            fetch('/catalogo/api/productos')
+                .then(response => response.json())
+                .then(data => {
+                    mostrarProductos(data);
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    document.getElementById('productosContainer').innerHTML = 
+                        '<div class="alert alert-danger">Error al cargar productos</div>';
+                });
+        }
+
+        function mostrarProductos(productos) {
+            let html = '';
+            
+            if (productos.length === 0) {
+                html = '<div class="alert alert-info">No hay productos registrados</div>';
+            } else {
+                html = `
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Nombre</th>
+                                    <th>Precio</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                `;
+                
+                productos.forEach(producto => {
+                    html += `
+                        <tr>
+                            <td>${producto.id}</td>
+                            <td>${producto.nombre}</td>
+                            <td>$${producto.precio.toFixed(2)}</td>
+                            <td>
+                                <button class="btn btn-sm btn-outline-primary" onclick="editarProducto(${producto.id}, '${producto.nombre}', ${producto.precio})">
+                                    <i class="bi bi-pencil"></i> Editar
+                                </button>
+                                <button class="btn btn-sm btn-outline-danger" onclick="eliminarProducto(${producto.id})">
+                                    <i class="bi bi-trash"></i> Eliminar
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                });
+                
+                html += '</tbody></table></div>';
+            }
+            
+            document.getElementById('productosContainer').innerHTML = html;
+        }
+
+        function crearProducto() {
+            const nombre = document.getElementById('nombre').value;
+            const precio = parseFloat(document.getElementById('precio').value);
+            
+            if (!nombre || !precio) {
+                alert('Por favor complete todos los campos');
+                return;
+            }
+            
+            fetch('/catalogo/api/productos', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    nombre: nombre,
+                    precio: precio
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                bootstrap.Modal.getInstance(document.getElementById('nuevoProductoModal')).hide();
+                document.getElementById('nuevoProductoForm').reset();
+                cargarProductos();
+                alert('Producto creado exitosamente');
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Error al crear producto');
+            });
+        }
+
+        function editarProducto(id, nombre, precio) {
+            document.getElementById('editId').value = id;
+            document.getElementById('editNombre').value = nombre;
+            document.getElementById('editPrecio').value = precio;
+            
+            new bootstrap.Modal(document.getElementById('editarProductoModal')).show();
+        }
+
+        function actualizarProducto() {
+            const id = document.getElementById('editId').value;
+            const nombre = document.getElementById('editNombre').value;
+            const precio = parseFloat(document.getElementById('editPrecio').value);
+            
+            fetch(`/catalogo/api/productos/${id}`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    id: parseInt(id),
+                    nombre: nombre,
+                    precio: precio
+                })
+            })
+            .then(response => {
+                if (response.ok) {
+                    bootstrap.Modal.getInstance(document.getElementById('editarProductoModal')).hide();
+                    cargarProductos();
+                    alert('Producto actualizado exitosamente');
+                } else {
+                    alert('Error al actualizar producto');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Error al actualizar producto');
+            });
+        }
+
+        function eliminarProducto(id) {
+            if (confirm('¿Está seguro de eliminar este producto?')) {
+                fetch(`/catalogo/api/productos/${id}`, {
+                    method: 'DELETE'
+                })
+                .then(response => {
+                    if (response.ok) {
+                        cargarProductos();
+                        alert('Producto eliminado exitosamente');
+                    } else {
+                        alert('Error al eliminar producto');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('Error al eliminar producto');
+                });
+            }
+        }
+    </script>
+}

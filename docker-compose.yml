@@ -1,0 +1,59 @@
+version: "3.8"
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      SA_PASSWORD: "1234@SQL"
+      ACCEPT_EULA: "Y"
+    ports:
+      - "1433:1433"
+    networks:
+      - microservices-net
+
+  catalogo:
+    build:
+      context: ./CatalogoService
+      dockerfile: Dockerfile
+    ports:
+      - "5001:80"
+    depends_on:
+      - sqlserver
+    environment:
+      - ConnectionStrings__Default=Server=sqlserver,1433;Initial Catalog=CatalogoDb;User ID=sa;Password=1234@SQL;TrustServerCertificate=True;
+    networks:
+      - microservices-net
+
+  pedido:
+    build:
+      context: ./PedidoService
+      dockerfile: Dockerfile
+    ports:
+      - "5002:80"
+    depends_on:
+      - sqlserver
+      - catalogo
+    environment:
+      - ConnectionStrings__Default=Server=sqlserver,1433;Initial Catalog=PedidoDb;User ID=sa;Password=1234@SQL;TrustServerCertificate=True;
+      - CatalogoService__BaseUrl=http://catalogo:80
+    networks:
+      - microservices-net
+
+  apigateway:
+    build:
+      context: ./ApiGateway
+      dockerfile: Dockerfile
+    ports:
+      - "5000:80"
+    depends_on:
+      - catalogo
+      - pedido
+    environment:
+      - ReverseProxy__Clusters__catalogo__Destinations__c1__Address=http://catalogo:80/
+      - ReverseProxy__Clusters__pedido__Destinations__p1__Address=http://pedido:80/
+    networks:
+      - microservices-net
+
+networks:
+  microservices-net:
+    driver: bridge

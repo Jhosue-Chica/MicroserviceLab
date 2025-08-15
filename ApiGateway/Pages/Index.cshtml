@@ -1,0 +1,75 @@
+﻿@page
+@model IndexModel
+@{
+    ViewData["Title"] = "Inicio";
+}
+
+<div class="text-center">
+    <h1 class="display-4">Bienvenido a MicroStore</h1>
+    <p class="lead">Sistema de gestión de productos y pedidos con arquitectura de microservicios</p>
+</div>
+
+<div class="row mt-5">
+    <div class="col-md-6">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body text-center">
+                <i class="bi bi-box display-1 text-primary"></i>
+                <h5 class="card-title mt-3">Gestión de Productos</h5>
+                <p class="card-text">Administra el catálogo de productos. Agrega, edita y consulta información de productos.</p>
+                <a asp-page="/Productos" class="btn btn-primary">
+                    <i class="bi bi-arrow-right"></i> Ver Productos
+                </a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body text-center">
+                <i class="bi bi-cart display-1 text-success"></i>
+                <h5 class="card-title mt-3">Gestión de Pedidos</h5>
+                <p class="card-text">Crea y consulta pedidos. El sistema validará automáticamente los productos y calculará totales.</p>
+                <a asp-page="/Pedidos" class="btn btn-success">
+                    <i class="bi bi-arrow-right"></i> Ver Pedidos
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="bi bi-info-circle"></i> Información del Sistema</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4">
+                        <h6>Servicios Disponibles:</h6>
+                        <ul class="list-unstyled">
+                            <li><i class="bi bi-check-circle text-success"></i> Catálogo Service</li>
+                            <li><i class="bi bi-check-circle text-success"></i> Pedido Service</li>
+                            <li><i class="bi bi-check-circle text-success"></i> API Gateway</li>
+                        </ul>
+                    </div>
+                    <div class="col-md-4">
+                        <h6>Características:</h6>
+                        <ul class="list-unstyled">
+                            <li><i class="bi bi-shield-check"></i> Validación automática</li>
+                            <li><i class="bi bi-calculator"></i> Cálculo de precios</li>
+                            <li><i class="bi bi-database"></i> Persistencia distribuida</li>
+                        </ul>
+                    </div>
+                    <div class="col-md-4">
+                        <h6>Tecnologías:</h6>
+                        <ul class="list-unstyled">
+                            <li><i class="bi bi-gear"></i> .NET 9 Minimal APIs</li>
+                            <li><i class="bi bi-database"></i> Entity Framework Core</li>
+                            <li><i class="bi bi-arrow-left-right"></i> YARP Reverse Proxy</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

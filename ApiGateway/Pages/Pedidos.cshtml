@@ -1,0 +1,429 @@
+@page
+@model PedidosModel
+@{
+    ViewData["Title"] = "Gestión de Pedidos";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1><i class="bi bi-cart"></i> Gestión de Pedidos</h1>
+    <div>
+        <button type="button" class="btn btn-info me-2" onclick="cargarPedidos()">
+            <i class="bi bi-arrow-clockwise"></i> Recargar Lista
+        </button>
+        <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#nuevoPedidoModal">
+            <i class="bi bi-plus-circle"></i> Nuevo Pedido
+        </button>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Lista de Pedidos</h5>
+            </div>
+            <div class="card-body">
+                <div id="pedidosContainer">
+                    <div class="text-center">
+                        <div class="spinner-border" role="status">
+                            <span class="visually-hidden">Cargando...</span>
+                        </div>
+                        <p class="mt-2">Cargando pedidos...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para nuevo pedido -->
+<div class="modal fade" id="nuevoPedidoModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Nuevo Pedido</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6>Productos Disponibles</h6>
+                        <div id="productosDisponibles" class="border rounded p-3" style="max-height: 300px; overflow-y: auto;">
+                            <div class="text-center">
+                                <div class="spinner-border spinner-border-sm" role="status"></div>
+                                <small class="d-block">Cargando productos...</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <h6>Items del Pedido</h6>
+                        <div id="itemsPedido" class="border rounded p-3" style="min-height: 300px;">
+                            <p class="text-muted text-center">No hay items agregados</p>
+                        </div>
+                        <div class="mt-3">
+                            <strong>Total: $<span id="totalPedido">0.00</span></strong>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-success" onclick="crearPedido()" id="btnCrearPedido" disabled>
+                    <i class="bi bi-save"></i> Crear Pedido
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para ver detalles del pedido -->
+<div class="modal fade" id="detallesPedidoModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Detalles del Pedido</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="detallesPedidoContent">
+                <!-- Content will be loaded here -->
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        let productosDisponibles = [];
+        let itemsActuales = [];
+
+        // Cargar pedidos y productos al cargar la página
+        $(document).ready(function() {
+            console.log('DOM listo, iniciando carga de pedidos...');
+            cargarPedidos();
+        });
+
+        // Fallback por si jQuery no está disponible
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('DOMContentLoaded ejecutado');
+            setTimeout(function() {
+                if (document.getElementById('pedidosContainer').innerHTML.includes('Cargando...')) {
+                    console.log('Los pedidos no se cargaron, ejecutando fallback...');
+                    cargarPedidos();
+                }
+            }, 2000);
+        });
+
+        function cargarPedidos() {
+            console.log('Iniciando carga de pedidos...');
+            document.getElementById('pedidosContainer').innerHTML = 
+                '<div class="text-center"><div class="spinner-border" role="status"><span class="visually-hidden">Cargando...</span></div><p class="mt-2">Cargando pedidos...</p></div>';
+            
+            fetch('/pedido/api/pedidos')
+                .then(response => {
+                    console.log('Respuesta recibida:', response.status);
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    console.log('Datos de pedidos recibidos:', data);
+                    mostrarPedidos(data);
+                })
+                .catch(error => {
+                    console.error('Error al cargar pedidos:', error);
+                    document.getElementById('pedidosContainer').innerHTML = 
+                        `<div class="alert alert-danger">
+                            <h6>Error al cargar pedidos</h6>
+                            <p><strong>Detalles:</strong> ${error.message}</p>
+                            <button class="btn btn-sm btn-outline-danger" onclick="cargarPedidos()">
+                                <i class="bi bi-arrow-clockwise"></i> Reintentar
+                            </button>
+                        </div>`;
+                });
+        }
+
+        function mostrarPedidos(pedidos) {
+            console.log('Mostrando pedidos:', pedidos);
+            let html = '';
+            
+            if (!pedidos || pedidos.length === 0) {
+                html = '<div class="alert alert-info"><i class="bi bi-info-circle"></i> No hay pedidos registrados</div>';
+            } else {
+                html = `
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Fecha</th>
+                                    <th>Items</th>
+                                    <th>Total</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                `;
+                
+                pedidos.forEach(pedido => {
+                    const fecha = new Date(pedido.fecha).toLocaleDateString();
+                    const cantidadItems = pedido.items ? pedido.items.length : 0;
+                    
+                    html += `
+                        <tr>
+                            <td><strong>#${pedido.id}</strong></td>
+                            <td>${fecha}</td>
+                            <td><span class="badge bg-primary">${cantidadItems} items</span></td>
+                            <td><strong>$${pedido.total.toFixed(2)}</strong></td>
+                            <td>
+                                <button class="btn btn-sm btn-outline-info" onclick="verDetallesPedidoDirecto(${pedido.id})">
+                                    <i class="bi bi-eye"></i> Ver Detalles
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                });
+                
+                html += `
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+            }
+            
+            console.log('HTML generado:', html.substring(0, 100) + '...');
+            document.getElementById('pedidosContainer').innerHTML = html;
+        }
+
+        function cargarProductosDisponibles() {
+            fetch('/catalogo/api/productos')
+                .then(response => response.json())
+                .then(data => {
+                    productosDisponibles = data;
+                    mostrarProductosDisponibles();
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    document.getElementById('productosDisponibles').innerHTML = 
+                        '<div class="alert alert-danger">Error al cargar productos</div>';
+                });
+        }
+
+        function mostrarProductosDisponibles() {
+            let html = '';
+            
+            if (productosDisponibles.length === 0) {
+                html = '<div class="alert alert-warning">No hay productos disponibles</div>';
+            } else {
+                productosDisponibles.forEach(producto => {
+                    html += `
+                        <div class="card mb-2">
+                            <div class="card-body p-2">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <strong>${producto.nombre}</strong><br>
+                                        <small class="text-muted">$${producto.precio.toFixed(2)}</small>
+                                    </div>
+                                    <button class="btn btn-sm btn-outline-primary" onclick="agregarItem(${producto.id})">
+                                        <i class="bi bi-plus"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+            }
+            
+            document.getElementById('productosDisponibles').innerHTML = html;
+        }
+
+        function agregarItem(productoId) {
+            const producto = productosDisponibles.find(p => p.id === productoId);
+            const itemExistente = itemsActuales.find(item => item.productoId === productoId);
+            
+            if (itemExistente) {
+                itemExistente.cantidad++;
+            } else {
+                itemsActuales.push({
+                    productoId: productoId,
+                    nombre: producto.nombre,
+                    precio: producto.precio,
+                    cantidad: 1
+                });
+            }
+            
+            actualizarItemsPedido();
+        }
+
+        function removerItem(productoId) {
+            itemsActuales = itemsActuales.filter(item => item.productoId !== productoId);
+            actualizarItemsPedido();
+        }
+
+        function cambiarCantidad(productoId, nuevaCantidad) {
+            const item = itemsActuales.find(item => item.productoId === productoId);
+            if (item && nuevaCantidad > 0) {
+                item.cantidad = nuevaCantidad;
+                actualizarItemsPedido();
+            }
+        }
+
+        function actualizarItemsPedido() {
+            let html = '';
+            let total = 0;
+            
+            if (itemsActuales.length === 0) {
+                html = '<p class="text-muted text-center">No hay items agregados</p>';
+            } else {
+                itemsActuales.forEach(item => {
+                    const subtotal = item.precio * item.cantidad;
+                    total += subtotal;
+                    
+                    html += `
+                        <div class="card mb-2">
+                            <div class="card-body p-2">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <strong>${item.nombre}</strong><br>
+                                        <small class="text-muted">$${item.precio.toFixed(2)} x ${item.cantidad} = $${subtotal.toFixed(2)}</small>
+                                    </div>
+                                    <div>
+                                        <div class="input-group input-group-sm" style="width: 100px;">
+                                            <input type="number" class="form-control" value="${item.cantidad}" min="1" 
+                                                onchange="cambiarCantidad(${item.productoId}, this.value)">
+                                            <button class="btn btn-outline-danger" onclick="removerItem(${item.productoId})">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+            }
+            
+            document.getElementById('itemsPedido').innerHTML = html;
+            document.getElementById('totalPedido').textContent = total.toFixed(2);
+            document.getElementById('btnCrearPedido').disabled = itemsActuales.length === 0;
+        }
+
+        function crearPedido() {
+            if (itemsActuales.length === 0) {
+                alert('Debe agregar al menos un item al pedido');
+                return;
+            }
+            
+            const pedidoData = {
+                items: itemsActuales.map(item => ({
+                    productoId: item.productoId,
+                    cantidad: item.cantidad
+                }))
+            };
+            
+            fetch('/pedido/api/pedidos', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(pedidoData)
+            })
+            .then(response => response.json())
+            .then(data => {
+                bootstrap.Modal.getInstance(document.getElementById('nuevoPedidoModal')).hide();
+                itemsActuales = [];
+                actualizarItemsPedido();
+                alert(`Pedido creado exitosamente con ID: ${data.id}`);
+                cargarPedidos();
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Error al crear pedido');
+            });
+        }
+
+        function verDetallesPedido() {
+            const pedidoId = prompt('Ingrese el ID del pedido:');
+            if (!pedidoId) return;
+            verDetallesPedidoDirecto(pedidoId);
+        }
+
+        function verDetallesPedidoDirecto(pedidoId) {
+            fetch(`/pedido/api/pedidos/${pedidoId}`)
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Pedido no encontrado');
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    mostrarDetallesPedido(data);
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('Error al cargar pedido o pedido no encontrado');
+                });
+        }
+
+        function mostrarDetallesPedido(pedido) {
+            const fecha = new Date(pedido.fecha).toLocaleString();
+            let itemsHtml = '';
+            
+            if (pedido.items && pedido.items.length > 0) {
+                pedido.items.forEach(item => {
+                    const subtotal = item.cantidad * item.precioUnitario;
+                    itemsHtml += `
+                        <tr>
+                            <td>Producto ID: ${item.productoId}</td>
+                            <td>${item.cantidad}</td>
+                            <td>$${item.precioUnitario.toFixed(2)}</td>
+                            <td>$${subtotal.toFixed(2)}</td>
+                        </tr>
+                    `;
+                });
+            }
+            
+            const html = `
+                <div class="row">
+                    <div class="col-12">
+                        <h6>Información del Pedido</h6>
+                        <p><strong>ID:</strong> ${pedido.id}</p>
+                        <p><strong>Fecha:</strong> ${fecha}</p>
+                        <p><strong>Total:</strong> $${pedido.total.toFixed(2)}</p>
+                        
+                        <h6 class="mt-4">Items del Pedido</h6>
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Producto</th>
+                                    <th>Cantidad</th>
+                                    <th>Precio Unit.</th>
+                                    <th>Subtotal</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${itemsHtml}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+            
+            document.getElementById('detallesPedidoContent').innerHTML = html;
+            new bootstrap.Modal(document.getElementById('detallesPedidoModal')).show();
+        }
+
+        // Event listener para cuando se abre el modal de nuevo pedido
+        $('#nuevoPedidoModal').on('show.bs.modal', function () {
+            cargarProductosDisponibles();
+            itemsActuales = [];
+            actualizarItemsPedido();
+        });
+    </script>
+    
+    <div class="mt-3">
+        <button type="button" class="btn btn-info" onclick="verDetallesPedido()">
+            <i class="bi bi-search"></i> Buscar Pedido por ID
+        </button>
+    </div>
+}
